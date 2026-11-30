@@ -31,21 +31,30 @@ export interface PaymentCheck {
 export async function checkCoursePayment(purchaseId: string): Promise<PaymentCheck> {
   const purchase = await prisma.coursePurchase.findUnique({
     where: { id: purchaseId },
-    select: { id: true, paymentStatus: true, paymentRef: true, groupId: true },
+    select: { id: true, paymentStatus: true, paymentRef: true, stripeSessionRef: true, groupId: true },
   });
   if (!purchase) return { paid: false };
   if (purchase.paymentStatus === "paid") return { paid: true, fireStatus: "already paid" };
-  if (!purchase.paymentRef) return { paid: false, fireStatus: "no payment started" };
+  if (!purchase.paymentRef && !purchase.stripeSessionRef) return { paid: false, fireStatus: "no payment started" };
 
-  // Stripe checkouts are asked of Stripe; everything else of Fire.
-  const check = isStripeRef(purchase.paymentRef)
-    ? await fetchStripeStatus(purchase.paymentRef)
-    : await fetchFireStatus(purchase.paymentRef);
-  if (!check.paid) return { paid: false, fireStatus: check.status };
+  // Stripe checkout (own column) first, then any Fire link still out there.
+  let paidRef: string | null = null;
+  let status = "not paid";
+  if (purchase.stripeSessionRef) {
+    const st = await fetchStripeStatus(purchase.stripeSessionRef);
+    if (st.paid) paidRef = purchase.stripeSessionRef;
+    else status = st.status;
+  }
+  if (!paidRef && purchase.paymentRef && !isStripeRef(purchase.paymentRef)) {
+    const fc = await fetchFireStatus(purchase.paymentRef);
+    if (fc.paid) paidRef = purchase.paymentRef;
+    else status = purchase.stripeSessionRef ? status : fc.status;
+  }
+  if (!paidRef) return { paid: false, fireStatus: status };
 
   // Genuinely paid — complete it through the same path the webhook uses so
   // there is one definition of "what happens when someone pays".
   const { completeCoursePurchase } = await import("./course-purchase-complete");
-  await completeCoursePurchase(purchase.id, purchase.paymentRef);
+  await completeCoursePurchase(purchase.id, paidRef);
   return { paid: true, fireStatus: "paid" };
 }

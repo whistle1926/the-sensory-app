@@ -9,7 +9,7 @@
  * keeps it (Invoice.status/paidAt, Booking.paymentStatus,
  * CoursePurchase.paymentStatus) — nothing here decides payment itself.
  */
-import { stripePayUrl } from "@/lib/payment-gateway";
+import { activeGateway, stripePayUrl } from "@/lib/payment-gateway";
 import { isStripeRef } from "@/lib/stripe";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
@@ -53,6 +53,9 @@ export async function GET() {
   if (!session?.user) return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
   if (session.user.role === "CLIENT") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
+  // While Stripe is the gateway, the link to share for anything unpaid is
+  // the Stripe one (any Fire link already sent still works too).
+  const viaStripe = (await activeGateway()) === "stripe";
   const [invoices, bookings, services, purchases] = await Promise.all([
     prisma.invoice.findMany({
       where: { status: { notIn: ["draft", "cancelled"] } },
@@ -102,7 +105,7 @@ export async function GET() {
       paidAt: inv.paidAt?.toISOString() ?? null,
       paidMethod: paid ? (inv.paidMethod ?? "fire") : null,
       dueDate: inv.dueDate.toISOString(),
-      payUrl: inv.paymentUrl,
+      payUrl: !paid && viaStripe ? stripePayUrl("invoice", inv.id) : inv.paymentUrl,
       href: `/invoices/${inv.id}`,
       invoiceId: inv.id,
     });
@@ -144,7 +147,7 @@ export async function GET() {
       paidAt: list.find((b) => b.paidAt)?.paidAt?.toISOString() ?? null,
       paidMethod: paid ? (list.find((b) => b.paidMethod)?.paidMethod ?? "fire") : null,
       dueDate: first.date.toISOString(),
-      payUrl: ref ? (isStripeRef(ref) ? stripePayUrl("booking", list[0].id) : `${FIRE_PAY_BASE}${ref}`) : null,
+      payUrl: !paid && viaStripe ? stripePayUrl("booking", first.id) : ref && !isStripeRef(ref) ? `${FIRE_PAY_BASE}${ref}` : null,
       href: `/bookings`,
       bookingId: (paid ? first : (live[0] ?? first)).id,
     });

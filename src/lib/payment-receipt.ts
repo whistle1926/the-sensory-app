@@ -156,7 +156,8 @@ export async function sendBookingReceipt(bookingId: string): Promise<boolean> {
         total: money(total),
         paidOn: booking.paidAt ?? new Date(),
         method: booking.paidMethod,
-        reference: booking.paymentRef ?? booking.id.slice(-8).toUpperCase(),
+        // A Stripe session id is long and meaningless to a client — use ours.
+        reference: booking.paymentRef && !booking.paymentRef.startsWith("stripe:") ? booking.paymentRef : booking.id.slice(-8).toUpperCase(),
       }),
     });
     if (!res.ok) {

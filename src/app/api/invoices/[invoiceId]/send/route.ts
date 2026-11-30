@@ -86,7 +86,7 @@ export async function POST(
   let result: { code: string | null; paymentUrl: string };
   if (gateway === "stripe") {
     // Our signed /pay link — opens a fresh Stripe Checkout on each click.
-    result = { code: invoice.paymentRef && isStripeRef(invoice.paymentRef) ? invoice.paymentRef : null, paymentUrl: stripePayUrl("invoice", invoice.id) };
+    result = { code: invoice.paymentRef && !isStripeRef(invoice.paymentRef) ? invoice.paymentRef : null, paymentUrl: stripePayUrl("invoice", invoice.id) };
   } else try {
     const fb = new FireBuddy(settings.apiKey!);
     result = await fb.createPayment({

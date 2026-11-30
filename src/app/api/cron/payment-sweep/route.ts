@@ -43,14 +43,14 @@ export async function GET(req: NextRequest) {
   const since = new Date(Date.now() - WINDOW_DAYS * 864e5);
 
   const purchases = await prisma.coursePurchase.findMany({
-    where: { paymentStatus: "pending", paymentRef: { not: null }, createdAt: { gte: since } },
+    where: { paymentStatus: "pending", OR: [{ paymentRef: { not: null } }, { stripeSessionRef: { not: null } }], createdAt: { gte: since } },
     select: { id: true },
     take: 40,
   });
   const bookings = await prisma.booking.findMany({
     where: {
       paymentStatus: { not: "paid" },
-      paymentRef: { not: null },
+      OR: [{ paymentRef: { not: null } }, { stripeSessionRef: { not: null } }],
       price: { gt: 0 },
       createdAt: { gte: since },
     },

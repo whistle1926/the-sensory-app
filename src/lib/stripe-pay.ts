@@ -36,7 +36,7 @@ export async function resolvePayTarget(kind: PayKind, id: string, opts: { portal
       currency: inv.currency || "GBP",
       description: `Invoice ${inv.invoiceNumber} — The Sensory Submarine`,
       email: inv.clientEmail,
-      currentRef: inv.paymentRef,
+      currentRef: inv.stripeSessionRef,
       successPath: `/pay/done?kind=invoice&id=${inv.id}`,
       cancelPath: `/pay/done?kind=invoice&id=${inv.id}&cancelled=1`,
       label: `Invoice ${inv.invoiceNumber}`,
@@ -65,7 +65,7 @@ export async function resolvePayTarget(kind: PayKind, id: string, opts: { portal
       currency: "GBP",
       description: sessions.length > 1 ? `${title} — ${sessions.length} sessions — ${b.clientName}` : `${title} — ${b.clientName}`,
       email: b.clientEmail,
-      currentRef: sessions.find((x) => x.paymentRef)?.paymentRef ?? null,
+      currentRef: sessions.find((x) => x.stripeSessionRef)?.stripeSessionRef ?? null,
       successPath: `/book/success?booking=${sessions[0].id}`,
       cancelPath: `/book`,
       label: title,
@@ -89,7 +89,7 @@ export async function resolvePayTarget(kind: PayKind, id: string, opts: { portal
     currency: p.currency || "GBP",
     description: rows.length > 1 ? `${p.course.title} + ${rows.length - 1} more` : `${p.course.title} — CPD course`,
     email: p.user?.email ?? null,
-    currentRef: p.paymentRef,
+    currentRef: p.stripeSessionRef,
     successPath: opts.portal
       ? `/portal/training/${p.course.id}/purchased?purchase=${p.id}`
       : `/courses/thanks?purchase=${p.id}`,
@@ -102,13 +102,13 @@ export async function resolvePayTarget(kind: PayKind, id: string, opts: { portal
 export async function storeStripeRef(kind: PayKind, id: string, sessionId: string): Promise<void> {
   const ref = `${STRIPE_REF_PREFIX}${sessionId}`;
   if (kind === "invoice") {
-    await prisma.invoice.update({ where: { id }, data: { paymentRef: ref } });
+    await prisma.invoice.update({ where: { id }, data: { stripeSessionRef: ref } });
   } else if (kind === "booking") {
     const b = await prisma.booking.findUnique({ where: { id }, select: { groupId: true } });
-    await prisma.booking.updateMany({ where: b?.groupId ? { groupId: b.groupId } : { id }, data: { paymentRef: ref } });
+    await prisma.booking.updateMany({ where: b?.groupId ? { groupId: b.groupId } : { id }, data: { stripeSessionRef: ref } });
   } else {
     const p = await prisma.coursePurchase.findUnique({ where: { id }, select: { groupId: true } });
-    await prisma.coursePurchase.updateMany({ where: p?.groupId ? { groupId: p.groupId } : { id }, data: { paymentRef: ref } });
+    await prisma.coursePurchase.updateMany({ where: p?.groupId ? { groupId: p.groupId } : { id }, data: { stripeSessionRef: ref } });
   }
 }
 

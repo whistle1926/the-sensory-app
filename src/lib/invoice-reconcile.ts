@@ -130,12 +130,12 @@ export async function markInvoicePaid(
 export async function checkInvoiceStripePayment(invoiceId: string): Promise<boolean> {
   const inv = await prisma.invoice.findUnique({
     where: { id: invoiceId },
-    select: { id: true, invoiceNumber: true, clientName: true, total: true, currency: true, status: true, paymentRef: true, firebuddyInvoiceId: true },
+    select: { id: true, invoiceNumber: true, clientName: true, total: true, currency: true, status: true, stripeSessionRef: true, firebuddyInvoiceId: true },
   });
   if (!inv) return false;
   if (inv.status === "paid") return true;
-  if (!inv.paymentRef || !isStripeRef(inv.paymentRef)) return false;
-  const st = await fetchStripeStatus(inv.paymentRef);
+  if (!inv.stripeSessionRef) return false;
+  const st = await fetchStripeStatus(inv.stripeSessionRef);
   if (!st.paid) return false;
   const currencyOk = (st.currency || "").toUpperCase() === (inv.currency || "GBP").toUpperCase();
   if (st.amountPence !== inv.total || !currencyOk) {
@@ -143,7 +143,7 @@ export async function checkInvoiceStripePayment(invoiceId: string): Promise<bool
     return false;
   }
   const settings = await prisma.paymentSettings.findUnique({ where: { id: "default" }, select: { apiKey: true } });
-  await markInvoicePaid(inv, inv.paymentRef, settings?.apiKey ?? null);
+  await markInvoicePaid(inv, inv.stripeSessionRef, settings?.apiKey ?? null);
   return true;
 }
 
@@ -162,7 +162,7 @@ export async function reconcileInvoicePayments(): Promise<ReconcileResult> {
   // settled/cancelled.
   const invoices = await prisma.invoice.findMany({
     where: {
-      paymentRef: { not: null },
+      OR: [{ paymentRef: { not: null } }, { stripeSessionRef: { not: null } }],
       status: { notIn: ["paid", "cancelled"] },
     },
     select: {
@@ -172,6 +172,7 @@ export async function reconcileInvoicePayments(): Promise<ReconcileResult> {
       total: true,
       currency: true,
       paymentRef: true,
+      stripeSessionRef: true,
       firebuddyInvoiceId: true,
     },
   });
@@ -181,17 +182,20 @@ export async function reconcileInvoicePayments(): Promise<ReconcileResult> {
   let errors = 0;
 
   for (const inv of invoices) {
-    if (!inv.paymentRef) continue;
-    // Stripe payments are checked against Stripe, not Fire.
-    if (isStripeRef(inv.paymentRef)) {
+    // A Stripe checkout opened from the Pay now link — ask Stripe.
+    if (inv.stripeSessionRef) {
       try {
-        if (await checkInvoiceStripePayment(inv.id)) synced.push({ invoiceNumber: inv.invoiceNumber, total: inv.total });
+        if (await checkInvoiceStripePayment(inv.id)) {
+          synced.push({ invoiceNumber: inv.invoiceNumber, total: inv.total });
+          continue;
+        }
       } catch (err) {
         errors += 1;
         console.error("[reconcile] stripe check failed:", inv.invoiceNumber, err);
       }
-      continue;
     }
+    // …and the Fire link, which may still be in the client's inbox.
+    if (!inv.paymentRef || isStripeRef(inv.paymentRef)) continue;
     try {
       const status = await fb.getPaymentStatus(inv.paymentRef);
       // Only "completed" payments count. Anything pending/failed is left

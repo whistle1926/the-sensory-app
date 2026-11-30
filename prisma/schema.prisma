@@ -615,6 +615,10 @@ model CoursePurchase {
 
   @@index([userId, courseId])
   @@index([utmCampaign])
+  /// Latest Stripe Checkout session ("stripe:cs_…") for this item. Kept
+  /// apart from paymentRef (Fire's code) so a Fire link already in a
+  /// client's inbox is still recognised after Stripe is switched on.
+  stripeSessionRef String? @map("stripe_session_ref")
 }
 
 model LearnerNote {
@@ -945,6 +949,10 @@ model Booking {
   @@index([ownerId])
   @@index([status])
   @@index([groupId])
+  /// Latest Stripe Checkout session ("stripe:cs_…") for this item. Kept
+  /// apart from paymentRef (Fire's code) so a Fire link already in a
+  /// client's inbox is still recognised after Stripe is switched on.
+  stripeSessionRef String? @map("stripe_session_ref")
 }
 
 /// User-editable email automations attached to bookings. Two are seeded
@@ -1499,6 +1507,10 @@ model Invoice {
   // Dashboard revenue/outstanding aggregates filter on these.
   @@index([paidAt])
   @@index([dueDate])
+  /// Latest Stripe Checkout session ("stripe:cs_…") for this item. Kept
+  /// apart from paymentRef (Fire's code) so a Fire link already in a
+  /// client's inbox is still recognised after Stripe is switched on.
+  stripeSessionRef String? @map("stripe_session_ref")
 }
 
 model InvoiceItem {

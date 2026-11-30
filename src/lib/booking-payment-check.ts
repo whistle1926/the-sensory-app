@@ -21,17 +21,27 @@ export async function checkBookingPayment(
 ): Promise<{ paid: boolean; status: string }> {
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
-    select: { id: true, paymentStatus: true, paymentRef: true, groupId: true },
+    select: { id: true, paymentStatus: true, paymentRef: true, stripeSessionRef: true, groupId: true },
   });
   if (!booking) return { paid: false, status: "not found" };
   if (booking.paymentStatus === "paid") return { paid: true, status: "already paid" };
-  if (!booking.paymentRef) return { paid: false, status: "no payment started" };
+  if (!booking.paymentRef && !booking.stripeSessionRef) return { paid: false, status: "no payment started" };
 
-  // Stripe checkouts are asked of Stripe; everything else of Fire.
-  const check = isStripeRef(booking.paymentRef)
-    ? await fetchStripeStatus(booking.paymentRef)
-    : await fetchFireStatus(booking.paymentRef);
-  if (!check.paid) return { paid: false, status: check.status };
+  // Either link may have been used: the Stripe checkout (own column) or a
+  // Fire link still sitting in the client's inbox. Stripe first.
+  let paidRef: string | null = null;
+  let status = "not paid";
+  if (booking.stripeSessionRef) {
+    const st = await fetchStripeStatus(booking.stripeSessionRef);
+    if (st.paid) paidRef = booking.stripeSessionRef;
+    else status = st.status;
+  }
+  if (!paidRef && booking.paymentRef && !isStripeRef(booking.paymentRef)) {
+    const fc = await fetchFireStatus(booking.paymentRef);
+    if (fc.paid) paidRef = booking.paymentRef;
+    else status = booking.stripeSessionRef ? status : fc.status;
+  }
+  if (!paidRef) return { paid: false, status };
 
   // One payment can cover a block of sessions — confirm them all.
   const ids = booking.groupId
@@ -45,7 +55,7 @@ export async function checkBookingPayment(
 
   for (const id of ids) {
     try {
-      await completeBookingPayment(id, booking.paymentRef, {
+      await completeBookingPayment(id, paidRef, {
         // A block is one sale: credit the income and send the referral form
         // once, against the session the client actually paid from.
         primary: id === booking.id,
