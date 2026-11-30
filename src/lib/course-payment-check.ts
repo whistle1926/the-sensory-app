@@ -16,6 +16,7 @@
  */
 import { prisma } from "./prisma";
 import { fetchFireStatus } from "./fire-payment-status";
+import { fetchStripeStatus, isStripeRef } from "./stripe";
 
 export interface PaymentCheck {
   paid: boolean;
@@ -36,7 +37,10 @@ export async function checkCoursePayment(purchaseId: string): Promise<PaymentChe
   if (purchase.paymentStatus === "paid") return { paid: true, fireStatus: "already paid" };
   if (!purchase.paymentRef) return { paid: false, fireStatus: "no payment started" };
 
-  const check = await fetchFireStatus(purchase.paymentRef);
+  // Stripe checkouts are asked of Stripe; everything else of Fire.
+  const check = isStripeRef(purchase.paymentRef)
+    ? await fetchStripeStatus(purchase.paymentRef)
+    : await fetchFireStatus(purchase.paymentRef);
   if (!check.paid) return { paid: false, fireStatus: check.status };
 
   // Genuinely paid — complete it through the same path the webhook uses so

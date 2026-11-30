@@ -683,6 +683,11 @@ model PaymentSettings {
   /// the practice name on invoices that tick "Show contact details" —
   /// schools need it, individual families don't (Claire, Nov 2026).
   invoiceContactDetails    String? @db.Text @map("invoice_contact_details")
+  /// Which gateway makes "Pay now" links: "fire" (default) or "stripe".
+  /// Stripe only takes effect once stripeSecretKey is set (Paddy, Nov 2026).
+  gateway                  String  @default("fire")
+  stripeSecretKey          String? @map("stripe_secret_key")
+  stripeWebhookSecret      String? @map("stripe_webhook_secret")
 
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt

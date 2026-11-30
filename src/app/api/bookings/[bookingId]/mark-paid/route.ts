@@ -114,9 +114,9 @@ export async function DELETE(
   const { sessions } = group;
   const paid = sessions.filter((s) => s.paymentStatus === "paid");
   if (paid.length === 0) return NextResponse.json({ error: "This booking isn't marked paid." }, { status: 400 });
-  if (paid.some((s) => !s.paidMethod || s.paidMethod === "fire")) {
+  if (paid.some((s) => !s.paidMethod || s.paidMethod === "fire" || s.paidMethod === "stripe")) {
     return NextResponse.json(
-      { error: "Fire confirmed this payment, so it can't be undone here." },
+      { error: "This was paid online (Fire or Stripe), so it can't be undone here." },
       { status: 400 },
     );
   }

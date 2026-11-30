@@ -63,6 +63,7 @@ const SOURCE_ICON: Record<Source, typeof FileText> = {
 };
 const METHOD_LABEL: Record<string, string> = {
   fire: "Fire",
+  stripe: "Card (Stripe)",
   cash: "Cash",
   bank_transfer: "Bank transfer",
   card: "Card",
@@ -543,7 +544,7 @@ export default function PaymentRequestsPage() {
                                 </button>
                               </div>
                             )}
-                            {canMark && r.state === "paid" && r.paidMethod && r.paidMethod !== "fire" && r.source !== "course" && (
+                            {canMark && r.state === "paid" && r.paidMethod && r.paidMethod !== "fire" && r.paidMethod !== "stripe" && r.source !== "course" && (
                               <button
                                 type="button"
                                 disabled={markBusy}

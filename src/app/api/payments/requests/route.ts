@@ -9,6 +9,8 @@
  * keeps it (Invoice.status/paidAt, Booking.paymentStatus,
  * CoursePurchase.paymentStatus) — nothing here decides payment itself.
  */
+import { stripePayUrl } from "@/lib/payment-gateway";
+import { isStripeRef } from "@/lib/stripe";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -142,7 +144,7 @@ export async function GET() {
       paidAt: list.find((b) => b.paidAt)?.paidAt?.toISOString() ?? null,
       paidMethod: paid ? (list.find((b) => b.paidMethod)?.paidMethod ?? "fire") : null,
       dueDate: first.date.toISOString(),
-      payUrl: ref ? `${FIRE_PAY_BASE}${ref}` : null,
+      payUrl: ref ? (isStripeRef(ref) ? stripePayUrl("booking", list[0].id) : `${FIRE_PAY_BASE}${ref}`) : null,
       href: `/bookings`,
       bookingId: (paid ? first : (live[0] ?? first)).id,
     });

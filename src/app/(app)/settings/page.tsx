@@ -78,6 +78,9 @@ interface PaymentConfig {
   bankBic: string;
   bankTransferInstructions: string;
   invoiceContactDetails: string;
+  gateway: "fire" | "stripe";
+  stripeSecretKey: string;
+  stripeWebhookSecret: string;
 }
 
 const tabs = [
@@ -141,6 +144,9 @@ export default function SettingsPage() {
     bankBic: "",
     bankTransferInstructions: "",
     invoiceContactDetails: "",
+    gateway: "fire",
+    stripeSecretKey: "",
+    stripeWebhookSecret: "",
   });
 
   const [saving, setSaving] = useState(false);
@@ -733,6 +739,78 @@ export default function SettingsPage() {
                     https://yourdomain.com/api/webhooks/firebuddy
                   </code>
                 </p>
+              </div>
+
+              {/* ── Stripe + which gateway makes Pay now links ─────── */}
+              <div className="border-t border-border pt-5" data-help="settings-payment-gateway">
+                <h3 className="text-sm font-semibold">Payment gateway</h3>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Which service creates the &ldquo;Pay now&rdquo; links on invoices, booking payments and course checkout. Switch any time — links already sent keep working with the service that made them.
+                </p>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {([
+                    { v: "fire", t: "Fire", d: "Open banking — pays straight from the parent's bank app." },
+                    { v: "stripe", t: "Stripe", d: "Card, Apple Pay and Google Pay." },
+                  ] as const).map((o) => (
+                    <label
+                      key={o.v}
+                      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${
+                        paymentConfig.gateway === o.v ? "border-primary bg-primary/5" : "border-border"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="gateway"
+                        className="mt-0.5"
+                        checked={paymentConfig.gateway === o.v}
+                        onChange={() => setPaymentConfig({ ...paymentConfig, gateway: o.v })}
+                      />
+                      <span>
+                        <span className="block text-sm font-medium">{o.t}</span>
+                        <span className="block text-xs text-muted-foreground">{o.d}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                {paymentConfig.gateway === "stripe" && !paymentConfig.stripeSecretKey && (
+                  <p className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-400">
+                    Add your Stripe secret key below — until then, Fire keeps making the links.
+                  </p>
+                )}
+
+                <div className="mt-4 space-y-2">
+                  <Label htmlFor="stripeSecretKey">Stripe secret key</Label>
+                  <Input
+                    id="stripeSecretKey"
+                    type="password"
+                    placeholder="sk_live_..."
+                    autoComplete="off"
+                    value={paymentConfig.stripeSecretKey}
+                    onChange={(e) => setPaymentConfig({ ...paymentConfig, stripeSecretKey: e.target.value })}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Stripe Dashboard → Developers → API keys. Use a restricted key with Checkout Sessions (write) if you prefer.
+                  </p>
+                </div>
+                <div className="mt-4 space-y-2">
+                  <Label htmlFor="stripeWebhookSecret">Stripe webhook signing secret</Label>
+                  <Input
+                    id="stripeWebhookSecret"
+                    type="password"
+                    placeholder="whsec_..."
+                    autoComplete="off"
+                    value={paymentConfig.stripeWebhookSecret}
+                    onChange={(e) => setPaymentConfig({ ...paymentConfig, stripeWebhookSecret: e.target.value })}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    In Stripe → Developers → Webhooks, add the endpoint{" "}
+                    <code className="rounded bg-muted px-1 py-0.5 text-[11px]">
+                      https://portal.thesensorysubmarine.com/api/webhooks/stripe
+                    </code>{" "}
+                    with the events <code className="rounded bg-muted px-1 py-0.5 text-[11px]">checkout.session.completed</code> and{" "}
+                    <code className="rounded bg-muted px-1 py-0.5 text-[11px]">checkout.session.async_payment_succeeded</code>, then paste its signing secret here.
+                  </p>
+                </div>
               </div>
 
               {/* ── Bank transfer details ─────────────────────────── */}

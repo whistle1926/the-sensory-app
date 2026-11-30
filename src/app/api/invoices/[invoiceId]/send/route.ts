@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { activeGateway, isStripePayUrl, stripePayUrl } from "@/lib/payment-gateway";
+import { isStripeRef } from "@/lib/stripe";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
@@ -66,9 +68,11 @@ export async function POST(
   const contactEmail =
     emailSettings?.replyTo?.trim() || "info@thesensorysubmarine.com";
 
-  if (!settings?.enabled || !settings.apiKey) {
+  // Stripe or Fire makes the "Pay now" link (Settings → Payments).
+  const gateway = await activeGateway();
+  if (!settings || (gateway === "fire" && (!settings.enabled || !settings.apiKey))) {
     return NextResponse.json(
-      { error: "Payment integration is not configured. Please set up FireBuddy in Settings." },
+      { error: "Payment integration is not configured. Please set up Fire or Stripe in Settings → Payments." },
       { status: 400 }
     );
   }
@@ -79,9 +83,12 @@ export async function POST(
     req.headers.get("referer")?.replace(/\/[^/]*$/, "") ||
     "https://thesensorysubmarine.com";
 
-  let result;
-  try {
-    const fb = new FireBuddy(settings.apiKey);
+  let result: { code: string | null; paymentUrl: string };
+  if (gateway === "stripe") {
+    // Our signed /pay link — opens a fresh Stripe Checkout on each click.
+    result = { code: invoice.paymentRef && isStripeRef(invoice.paymentRef) ? invoice.paymentRef : null, paymentUrl: stripePayUrl("invoice", invoice.id) };
+  } else try {
+    const fb = new FireBuddy(settings.apiKey!);
     result = await fb.createPayment({
       amount: invoice.total / 100, // convert pence to pounds
       currency: (invoice.currency || "GBP") as "GBP" | "EUR" | "USD",
@@ -168,7 +175,7 @@ export async function POST(
     include: { items: true },
   });
 
-  await mirrorInvoiceToFireBuddy(updatedInvoice, settings.apiKey, result.paymentUrl).catch(
+  if (settings.apiKey) await mirrorInvoiceToFireBuddy(updatedInvoice, settings.apiKey, result.paymentUrl).catch(
     (err) => console.error(`[INVOICE-SEND] FireBuddy mirror failed for ${invoice.invoiceNumber}:`, err),
   );
 
@@ -431,7 +438,7 @@ function buildInvoiceEmail(params: {
       ${personalNote ? `<p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#444;font-style:italic;">${escapeHtml(personalNote).replace(/\n/g, "<br/>")}</p>` : ""}
       <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#444;">
         Please find your invoice below. Payment can be made using the
-        FireBuddy payment link below, or by direct bank transfer.
+        Pay now link below, or by direct bank transfer.
         Thank you for choosing The Sensory Submarine.
       </p>
 
@@ -518,7 +525,7 @@ function buildInvoiceEmail(params: {
         </a>
       </div>
       <p style="text-align:center;margin:0 0 12px;font-size:12px;color:#888;">
-        Secure payment via FireBuddy
+        Secure payment via ${isStripePayUrl(paymentUrl) ? "Stripe" : "Fire"}
       </p>
 
       <p style="margin:0 0 8px;font-size:12px;color:#777;">

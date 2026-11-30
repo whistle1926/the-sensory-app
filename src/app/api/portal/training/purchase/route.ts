@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { activeGateway, stripePayUrl } from "@/lib/payment-gateway";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { FireBuddy } from "@/lib/firebuddy";
@@ -54,7 +55,8 @@ export async function POST(req: NextRequest) {
   const paymentSettings = await prisma.paymentSettings.findUnique({
     where: { id: "default" },
   });
-  if (!paymentSettings?.enabled || !paymentSettings.apiKey) {
+  const gateway = await activeGateway();
+  if (gateway === "fire" && (!paymentSettings?.enabled || !paymentSettings.apiKey)) {
     return NextResponse.json(
       { error: "Payments are not configured yet. Please contact support." },
       { status: 503 }
@@ -70,8 +72,12 @@ export async function POST(req: NextRequest) {
     },
   });
 
+  if (gateway === "stripe") {
+    return NextResponse.json({ paymentUrl: `${stripePayUrl("course", purchase.id)}&r=portal`, purchaseId: purchase.id });
+  }
+
   try {
-    const fb = new FireBuddy(paymentSettings.apiKey);
+    const fb = new FireBuddy(paymentSettings!.apiKey!);
     const origin = req.nextUrl.origin;
     const payment = await fb.createPayment({
       amount: course.price, // Course.price is already pounds

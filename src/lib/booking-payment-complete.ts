@@ -35,9 +35,11 @@ export async function completeBookingPayment(
       paymentRef: paymentId,
       status: "confirmed",
       paidAt: new Date(),
-      paidMethod: "fire",
+      // Stripe refs are "stripe:<session>"; Fire codes never have a colon.
+      paidMethod: paymentId.startsWith("stripe:") ? "stripe" : "fire",
     },
   });
+  const viaStripe = paymentId.startsWith("stripe:");
 
   const isPrimary = opts.primary !== false;
 
@@ -110,7 +112,7 @@ export async function completeBookingPayment(
       await sendTransactionalEmail({
         to: PRACTICE_ADMIN_EMAIL,
         subject: `Payment received: ${booking.service} — ${booking.clientName}`,
-        html: `<p>A booking payment has landed in Fire.</p>
+        html: `<p>A booking payment has been made${viaStripe ? " by card (Stripe)" : " through Fire"}.</p>
 <ul>
   <li><strong>Service:</strong> ${booking.service}</li>
   <li><strong>Client:</strong> ${booking.clientName} (${booking.clientEmail})</li>

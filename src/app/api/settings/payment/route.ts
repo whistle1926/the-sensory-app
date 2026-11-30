@@ -20,6 +20,9 @@ export async function GET() {
       webhookSecret: "",
       enabled: false,
       currencies: ensureCore([]),
+      gateway: "fire",
+      stripeSecretKey: "",
+      stripeWebhookSecret: "",
       ...emptyBank(),
     });
   }
@@ -28,6 +31,9 @@ export async function GET() {
     provider: settings.provider,
     apiKey: settings.apiKey ? maskKey(settings.apiKey) : "",
     webhookSecret: settings.webhookSecret ? maskKey(settings.webhookSecret) : "",
+    gateway: settings.gateway === "stripe" ? "stripe" : "fire",
+    stripeSecretKey: settings.stripeSecretKey ? maskKey(settings.stripeSecretKey) : "",
+    stripeWebhookSecret: settings.stripeWebhookSecret ? maskKey(settings.stripeWebhookSecret) : "",
     enabled: settings.enabled,
     currencies: ensureCore(settings.currencies ?? []),
     ...bankFields(settings),
@@ -91,6 +97,9 @@ export async function POST(req: NextRequest) {
     bankBic,
     bankTransferInstructions,
     invoiceContactDetails,
+    gateway,
+    stripeSecretKey,
+    stripeWebhookSecret,
   } = body;
 
   const existing = await prisma.paymentSettings.findUnique({
@@ -101,6 +110,21 @@ export async function POST(req: NextRequest) {
   if (apiKey !== undefined && !apiKey.includes("\u2022")) data.apiKey = apiKey;
   if (webhookSecret !== undefined && !webhookSecret.includes("\u2022")) data.webhookSecret = webhookSecret;
   if (enabled !== undefined) data.enabled = enabled;
+  if (gateway === "fire" || gateway === "stripe") data.gateway = gateway;
+  // Masked values (with •) come back unchanged from the form — only save a
+  // newly typed key. Empty string clears it.
+  if (typeof stripeSecretKey === "string" && !stripeSecretKey.includes("\u2022")) {
+    const k = stripeSecretKey.trim();
+    if (k && !/^(sk|rk)_(live|test)_/.test(k))
+      return NextResponse.json({ error: "That doesn't look like a Stripe secret key (it should start sk_live_ or sk_test_)." }, { status: 400 });
+    data.stripeSecretKey = k || null;
+  }
+  if (typeof stripeWebhookSecret === "string" && !stripeWebhookSecret.includes("\u2022")) {
+    const w = stripeWebhookSecret.trim();
+    if (w && !w.startsWith("whsec_"))
+      return NextResponse.json({ error: "The webhook signing secret should start whsec_." }, { status: 400 });
+    data.stripeWebhookSecret = w || null;
+  }
 
   // Bank transfer details \u2014 trimmed; empty string clears the field.
   const setBank = (key: string, value: unknown) => {
@@ -148,6 +172,9 @@ export async function POST(req: NextRequest) {
     provider: settings.provider,
     apiKey: settings.apiKey ? maskKey(settings.apiKey) : "",
     webhookSecret: settings.webhookSecret ? maskKey(settings.webhookSecret) : "",
+    gateway: settings.gateway === "stripe" ? "stripe" : "fire",
+    stripeSecretKey: settings.stripeSecretKey ? maskKey(settings.stripeSecretKey) : "",
+    stripeWebhookSecret: settings.stripeWebhookSecret ? maskKey(settings.stripeWebhookSecret) : "",
     enabled: settings.enabled,
     currencies: ensureCore(settings.currencies ?? []),
     ...bankFields(settings),

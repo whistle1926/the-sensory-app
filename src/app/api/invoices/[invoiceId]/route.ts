@@ -59,6 +59,18 @@ export async function PATCH(
     const onlyUnpay =
       body.status === "sent" &&
       meaningfulKeys.every((k) => k === "status");
+    // Showing/hiding the contact block changes nothing financial, so it's
+    // allowed on a paid invoice (a school may want it re-printed).
+    const onlyContactToggle =
+      meaningfulKeys.length > 0 && meaningfulKeys.every((k) => k === "showContactDetails");
+    if (onlyContactToggle) {
+      const updated = await prisma.invoice.update({
+        where: { id: invoiceId },
+        data: { showContactDetails: body.showContactDetails === true },
+        include: { items: true, client: true },
+      });
+      return NextResponse.json(updated);
+    }
     if (!onlyUnpay) {
       return NextResponse.json(
         { error: "Cannot edit a paid invoice. Mark it unpaid first if needed." },

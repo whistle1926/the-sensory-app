@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { activeGateway, stripePayUrl } from "@/lib/payment-gateway";
 import { randomBytes, randomUUID } from "crypto";
 import bcrypt from "bcryptjs";
 import { auth } from "@/lib/auth";
@@ -305,7 +306,8 @@ export async function POST(req: NextRequest) {
   const paymentSettings = await prisma.paymentSettings.findUnique({
     where: { id: "default" },
   });
-  if (!paymentSettings?.enabled || !paymentSettings.apiKey) {
+  const gateway = await activeGateway();
+  if (gateway === "fire" && (!paymentSettings?.enabled || !paymentSettings.apiKey)) {
     return NextResponse.json(
       {
         error:
@@ -343,8 +345,18 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  // Stripe as the gateway: the buyer goes to our signed /pay link, which
+  // opens Stripe Checkout for the whole order.
+  if (gateway === "stripe") {
+    return NextResponse.json({
+      paymentUrl: stripePayUrl("course", purchase.id),
+      purchaseId: purchase.id,
+      wasNewUser,
+    });
+  }
+
   try {
-    const fb = new FireBuddy(paymentSettings.apiKey);
+    const fb = new FireBuddy(paymentSettings!.apiKey!);
     const origin = baseUrl(req);
     const description = paidAddons.length
       ? `${course.title} + ${paidAddons.length} more`

@@ -19,7 +19,7 @@ const APP_AREAS = [
   "pages", "payments", "private", "programmes", "recordings", "reports",
   "services", "settings", "tasks", "team", "training", "website-users",
   "portal", "api", "book", "courses", "f", "impersonate", "live", "logout",
-  "p", "set-password", "login", "register", "admin",
+  "p", "set-password", "login", "register", "admin", "pay",
 ];
 
 /** A bare "/something" that isn't one of ours — i.e. maybe a page Grace wrote. */
@@ -41,6 +41,9 @@ const PUBLIC_PREFIXES = [
   // Editable public pages (About, Services...).
   "/p/",
   "/book",
+  // Stripe "Pay now" links — authorised by a signed token in the link, so a
+  // client can pay from the email without signing in.
+  "/pay/",
   "/api/bookings",
   // Public read of booking services + terms — the /book form fetches
   // both. The mutating endpoints enforce auth themselves.

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { activeGateway, stripePayUrl } from "@/lib/payment-gateway";
 import { randomUUID } from "crypto";
 import { sendBookingReferralForm } from "@/lib/booking-referral";
 import { computeAvailability } from "@/lib/availability";
@@ -431,6 +432,19 @@ export async function POST(req: NextRequest) {
       depositPence: depositPolicy?.amountPence,
       sessions: ordered,
     }).catch((err) => console.error("Booking confirmation email failed:", err));
+  }
+
+  // Stripe as the gateway: a signed /pay link (one checkout for the whole
+  // block), no Fire request needed.
+  if ((await activeGateway()) === "stripe" && totalPrice > 0) {
+    const paymentUrl = stripePayUrl("booking", booking.id);
+    if (willTakePayment) void sendPending(paymentUrl);
+    return NextResponse.json({
+      success: true,
+      bookingId: booking.id,
+      paymentUrl,
+      accountCreated,
+    });
   }
 
   if (paymentSettings?.enabled && paymentSettings.apiKey) {

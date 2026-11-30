@@ -13,6 +13,7 @@
  */
 import { prisma } from "./prisma";
 import { fetchFireStatus } from "./fire-payment-status";
+import { fetchStripeStatus, isStripeRef } from "./stripe";
 import { completeBookingPayment } from "./booking-payment-complete";
 
 export async function checkBookingPayment(
@@ -26,7 +27,10 @@ export async function checkBookingPayment(
   if (booking.paymentStatus === "paid") return { paid: true, status: "already paid" };
   if (!booking.paymentRef) return { paid: false, status: "no payment started" };
 
-  const check = await fetchFireStatus(booking.paymentRef);
+  // Stripe checkouts are asked of Stripe; everything else of Fire.
+  const check = isStripeRef(booking.paymentRef)
+    ? await fetchStripeStatus(booking.paymentRef)
+    : await fetchFireStatus(booking.paymentRef);
   if (!check.paid) return { paid: false, status: check.status };
 
   // One payment can cover a block of sessions — confirm them all.

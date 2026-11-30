@@ -135,6 +135,7 @@ function methodLabel(method: string | null): string {
     case "bank_transfer": return "Bank transfer";
     case "card": return "Card";
     case "fire": return "Fire";
+    case "stripe": return "Card (Stripe)";
     case "other": return "Other";
     default: return "Paid";
   }

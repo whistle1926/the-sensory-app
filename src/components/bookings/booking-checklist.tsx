@@ -29,6 +29,7 @@ interface Checklist {
 
 const METHOD_LABEL: Record<string, string> = {
   fire: "paid online (Fire)",
+  stripe: "paid by card (Stripe)",
   bank_transfer: "bank transfer",
   cash: "cash",
   card: "card",
@@ -284,7 +285,7 @@ export function BookingChecklist({
             </>
           )}
 
-          {payment.paid && data.canMarkPaid && payment.method && payment.method !== "fire" && (
+          {payment.paid && data.canMarkPaid && payment.method && payment.method !== "fire" && payment.method !== "stripe" && (
             <button type="button" disabled={busy} onClick={undoPaid} className="text-xs font-medium text-muted-foreground underline hover:text-foreground">
               Undo — mark as not paid
             </button>

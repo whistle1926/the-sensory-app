@@ -11,6 +11,8 @@
  * while it's still open; if Fire says it failed/expired, raises a fresh one.
  * Staff only; associates only for their own bookings.
  */
+import { activeGateway, stripePayUrl } from "@/lib/payment-gateway";
+import { isStripeRef } from "@/lib/stripe";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -54,9 +56,9 @@ export async function POST(
     return NextResponse.json({ error: "There's nothing to pay on this booking." }, { status: 400 });
 
   const settings = await prisma.paymentSettings.findUnique({ where: { id: "default" } });
-  if (!settings?.enabled || !settings.apiKey)
+  const gateway = await activeGateway();
+  if (gateway === "fire" && (!settings?.enabled || !settings.apiKey))
     return NextResponse.json({ error: "Online payments aren't switched on." }, { status: 400 });
-  const fb = new FireBuddy(settings.apiKey);
 
   // Paid after all? Then complete it rather than chase the client.
   const ref = sessions.find((s) => s.paymentRef)?.paymentRef ?? null;
@@ -64,13 +66,16 @@ export async function POST(
   if (ref) {
     const check = await checkBookingPayment(first.id);
     if (check.paid) return NextResponse.json({ alreadyPaid: true });
-    reuse = !/fail|expire|cancel/i.test(check.status);
+    reuse = !isStripeRef(ref) && !/fail|expire|cancel/i.test(check.status);
   }
 
   let paymentUrl: string;
-  if (ref && reuse) {
+  if (gateway === "stripe") {
+    paymentUrl = stripePayUrl("booking", first.id);
+  } else if (ref && reuse) {
     paymentUrl = `${FIRE_PAY_BASE}${ref}`;
   } else {
+    const fb = new FireBuddy(settings!.apiKey!);
     const payment = await fb.createPayment({
       amount: totalPence / 100,
       currency: "GBP",

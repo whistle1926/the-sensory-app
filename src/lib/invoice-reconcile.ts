@@ -19,6 +19,7 @@
 import { sendInvoiceReceipt } from "./payment-receipt";
 import { prisma } from "@/lib/prisma";
 import { FireBuddy } from "@/lib/firebuddy";
+import { fetchStripeStatus, isStripeRef } from "@/lib/stripe";
 
 export interface ReconcileResult {
   checked: number;
@@ -59,7 +60,7 @@ function normaliseRef(s: string): string {
  * what the webhook's handleInvoicePayment does so both paths converge on
  * the same final state.
  */
-async function markInvoicePaid(
+export async function markInvoicePaid(
   invoice: {
     id: string;
     invoiceNumber: string;
@@ -68,7 +69,7 @@ async function markInvoicePaid(
     firebuddyInvoiceId: string | null;
   },
   paymentId: string,
-  apiKey: string,
+  apiKey: string | null,
 ): Promise<void> {
   await prisma.invoice.update({
     where: { id: invoice.id },
@@ -78,14 +79,14 @@ async function markInvoicePaid(
       status: "paid",
       paidAt: new Date(),
       paymentRef: paymentId,
-      paidMethod: "fire",
+      paidMethod: paymentId.startsWith("stripe:") ? "stripe" : "fire",
     },
   });
   await sendInvoiceReceipt(invoice.id);
 
   // Reflect the paid status onto the mirrored FireBuddy accounting
   // invoice (best-effort — payment is already recorded locally).
-  if (invoice.firebuddyInvoiceId) {
+  if (invoice.firebuddyInvoiceId && apiKey) {
     try {
       const fb = new FireBuddy(apiKey);
       await fb.updateInvoice(invoice.firebuddyInvoiceId, { status: "paid" });
@@ -121,6 +122,31 @@ async function markInvoicePaid(
  * Poll FireBuddy for every unpaid invoice that has a payment-request
  * code and mark the completed ones paid. Returns a summary.
  */
+/**
+ * Check an invoice's Stripe checkout and, if it's paid in full (amount and
+ * currency match), mark it paid exactly as a Fire payment would be.
+ * Returns true if it is (now) paid.
+ */
+export async function checkInvoiceStripePayment(invoiceId: string): Promise<boolean> {
+  const inv = await prisma.invoice.findUnique({
+    where: { id: invoiceId },
+    select: { id: true, invoiceNumber: true, clientName: true, total: true, currency: true, status: true, paymentRef: true, firebuddyInvoiceId: true },
+  });
+  if (!inv) return false;
+  if (inv.status === "paid") return true;
+  if (!inv.paymentRef || !isStripeRef(inv.paymentRef)) return false;
+  const st = await fetchStripeStatus(inv.paymentRef);
+  if (!st.paid) return false;
+  const currencyOk = (st.currency || "").toUpperCase() === (inv.currency || "GBP").toUpperCase();
+  if (st.amountPence !== inv.total || !currencyOk) {
+    console.warn(`[stripe] ${inv.invoiceNumber}: paid amount ${st.amountPence} ${st.currency} doesn't match ${inv.total} ${inv.currency}. NOT marking paid.`);
+    return false;
+  }
+  const settings = await prisma.paymentSettings.findUnique({ where: { id: "default" }, select: { apiKey: true } });
+  await markInvoicePaid(inv, inv.paymentRef, settings?.apiKey ?? null);
+  return true;
+}
+
 export async function reconcileInvoicePayments(): Promise<ReconcileResult> {
   const settings = await prisma.paymentSettings.findUnique({
     where: { id: "default" },
@@ -156,6 +182,16 @@ export async function reconcileInvoicePayments(): Promise<ReconcileResult> {
 
   for (const inv of invoices) {
     if (!inv.paymentRef) continue;
+    // Stripe payments are checked against Stripe, not Fire.
+    if (isStripeRef(inv.paymentRef)) {
+      try {
+        if (await checkInvoiceStripePayment(inv.id)) synced.push({ invoiceNumber: inv.invoiceNumber, total: inv.total });
+      } catch (err) {
+        errors += 1;
+        console.error("[reconcile] stripe check failed:", inv.invoiceNumber, err);
+      }
+      continue;
+    }
     try {
       const status = await fb.getPaymentStatus(inv.paymentRef);
       // Only "completed" payments count. Anything pending/failed is left
