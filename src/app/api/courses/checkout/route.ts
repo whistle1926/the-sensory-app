@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { activeGateway, stripePayUrl } from "@/lib/payment-gateway";
+import { activeGateway, payLink } from "@/lib/payment-gateway";
 import { randomBytes, randomUUID } from "crypto";
 import bcrypt from "bcryptjs";
 import { auth } from "@/lib/auth";
@@ -349,7 +349,7 @@ export async function POST(req: NextRequest) {
   // opens Stripe Checkout for the whole order.
   if (gateway !== "fire") {
     return NextResponse.json({
-      paymentUrl: stripePayUrl("course", purchase.id),
+      paymentUrl: await payLink("course", purchase.id),
       purchaseId: purchase.id,
       wasNewUser,
     });

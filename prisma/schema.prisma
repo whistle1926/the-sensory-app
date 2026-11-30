@@ -1956,3 +1956,15 @@ model PaymentChoice {
   @@index([createdAt])
   @@map("payment_choices")
 }
+
+/// Short "Pay now" link code → what it pays for (portal…/pay/<code>).
+/// One stable code per item; random, so it can't be guessed.
+model PayLink {
+  code      String   @id
+  kind      String   // "invoice" | "booking" | "course"
+  itemId    String   @map("item_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([kind, itemId])
+  @@map("pay_links")
+}

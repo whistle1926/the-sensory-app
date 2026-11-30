@@ -11,7 +11,7 @@
  * while it's still open; if Fire says it failed/expired, raises a fresh one.
  * Staff only; associates only for their own bookings.
  */
-import { activeGateway, stripePayUrl } from "@/lib/payment-gateway";
+import { activeGateway, payLink } from "@/lib/payment-gateway";
 import { isStripeRef } from "@/lib/stripe";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
@@ -71,7 +71,7 @@ export async function POST(
 
   let paymentUrl: string;
   if (gateway !== "fire") {
-    paymentUrl = stripePayUrl("booking", first.id);
+    paymentUrl = await payLink("booking", first.id);
   } else if (ref && reuse) {
     paymentUrl = `${FIRE_PAY_BASE}${ref}`;
   } else {

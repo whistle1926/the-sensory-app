@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { activeGateway, isStripePayUrl, stripePayUrl } from "@/lib/payment-gateway";
+import { activeGateway, isStripePayUrl, payLink } from "@/lib/payment-gateway";
 import { isStripeRef } from "@/lib/stripe";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -86,7 +86,7 @@ export async function POST(
   let result: { code: string | null; paymentUrl: string };
   if (gateway !== "fire") {
     // Our signed /pay link — opens a fresh Stripe Checkout on each click.
-    result = { code: invoice.paymentRef && !isStripeRef(invoice.paymentRef) ? invoice.paymentRef : null, paymentUrl: stripePayUrl("invoice", invoice.id) };
+    result = { code: invoice.paymentRef && !isStripeRef(invoice.paymentRef) ? invoice.paymentRef : null, paymentUrl: await payLink("invoice", invoice.id) };
   } else try {
     const fb = new FireBuddy(settings.apiKey!);
     result = await fb.createPayment({

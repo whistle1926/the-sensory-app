@@ -7,7 +7,7 @@
  * sessions expire after 24h; invoices sit in inboxes for weeks), and an
  * already-paid item just says so.
  */
-import { createHmac, timingSafeEqual } from "crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { prisma } from "./prisma";
 
 /** "both" = our /pay page lets the client pick card (Stripe) or bank (Fire). */
@@ -56,7 +56,41 @@ export function stripePayUrl(kind: PayKind, id: string): string {
   return `${portalBaseUrl()}/pay/${kind}/${id}?s=${sign(kind, id)}`;
 }
 
-/** Is this stored payment link one of ours (Stripe), rather than Fire's? */
+/** Is this stored payment link one of ours (the /pay page), rather than Fire's? */
 export function isStripePayUrl(url: string | null | undefined): boolean {
-  return Boolean(url && /\/pay\/(invoice|booking|course)\//.test(url));
+  return Boolean(url && /\/pay\//.test(url));
+}
+
+const CODE_CHARS = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+/**
+ * The short "Pay now" link for an item: portal…/pay/<8-char code>. The same
+ * item always gets the same code; the long signed links keep working too.
+ */
+export async function payLink(kind: PayKind, id: string): Promise<string> {
+  const existing = await prisma.payLink.findUnique({
+    where: { kind_itemId: { kind, itemId: id } },
+    select: { code: true },
+  });
+  if (existing) return `${portalBaseUrl()}/pay/${existing.code}`;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const bytes = randomBytes(8);
+    const code = Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
+    try {
+      await prisma.payLink.create({ data: { code, kind, itemId: id } });
+      return `${portalBaseUrl()}/pay/${code}`;
+    } catch {
+      // Code collision, or another request made this item's code first.
+      const again = await prisma.payLink.findUnique({ where: { kind_itemId: { kind, itemId: id } }, select: { code: true } });
+      if (again) return `${portalBaseUrl()}/pay/${again.code}`;
+    }
+  }
+  return stripePayUrl(kind, id); // never expected — fall back to the long link
+}
+
+/** What a short code pays for, or null. */
+export async function resolvePayCode(code: string): Promise<{ kind: PayKind; id: string } | null> {
+  if (!/^[A-Za-z0-9]{6,16}$/.test(code)) return null;
+  const row = await prisma.payLink.findUnique({ where: { code }, select: { kind: true, itemId: true } });
+  return row ? { kind: row.kind as PayKind, id: row.itemId } : null;
 }

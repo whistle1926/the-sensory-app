@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { activeGateway, stripePayUrl } from "@/lib/payment-gateway";
+import { activeGateway, payLink } from "@/lib/payment-gateway";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { FireBuddy } from "@/lib/firebuddy";
@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
   });
 
   if (gateway !== "fire") {
-    return NextResponse.json({ paymentUrl: `${stripePayUrl("course", purchase.id)}&r=portal`, purchaseId: purchase.id });
+    return NextResponse.json({ paymentUrl: `${await payLink("course", purchase.id)}?r=portal`, purchaseId: purchase.id });
   }
 
   try {

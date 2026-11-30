@@ -9,7 +9,7 @@
  * keeps it (Invoice.status/paidAt, Booking.paymentStatus,
  * CoursePurchase.paymentStatus) — nothing here decides payment itself.
  */
-import { activeGateway, stripePayUrl } from "@/lib/payment-gateway";
+import { activeGateway, payLink } from "@/lib/payment-gateway";
 import { isStripeRef } from "@/lib/stripe";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
@@ -105,7 +105,7 @@ export async function GET() {
       paidAt: inv.paidAt?.toISOString() ?? null,
       paidMethod: paid ? (inv.paidMethod ?? "fire") : null,
       dueDate: inv.dueDate.toISOString(),
-      payUrl: !paid && viaStripe ? stripePayUrl("invoice", inv.id) : inv.paymentUrl,
+      payUrl: !paid && viaStripe ? await payLink("invoice", inv.id) : inv.paymentUrl,
       href: `/invoices/${inv.id}`,
       invoiceId: inv.id,
     });
@@ -147,7 +147,7 @@ export async function GET() {
       paidAt: list.find((b) => b.paidAt)?.paidAt?.toISOString() ?? null,
       paidMethod: paid ? (list.find((b) => b.paidMethod)?.paidMethod ?? "fire") : null,
       dueDate: first.date.toISOString(),
-      payUrl: !paid && viaStripe ? stripePayUrl("booking", first.id) : ref && !isStripeRef(ref) ? `${FIRE_PAY_BASE}${ref}` : null,
+      payUrl: !paid && viaStripe ? await payLink("booking", first.id) : ref && !isStripeRef(ref) ? `${FIRE_PAY_BASE}${ref}` : null,
       href: `/bookings`,
       bookingId: (paid ? first : (live[0] ?? first)).id,
     });
