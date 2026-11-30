@@ -347,7 +347,7 @@ export async function POST(req: NextRequest) {
 
   // Stripe as the gateway: the buyer goes to our signed /pay link, which
   // opens Stripe Checkout for the whole order.
-  if (gateway === "stripe") {
+  if (gateway !== "fire") {
     return NextResponse.json({
       paymentUrl: stripePayUrl("course", purchase.id),
       purchaseId: purchase.id,

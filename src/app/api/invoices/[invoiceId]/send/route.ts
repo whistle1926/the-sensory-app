@@ -84,7 +84,7 @@ export async function POST(
     "https://thesensorysubmarine.com";
 
   let result: { code: string | null; paymentUrl: string };
-  if (gateway === "stripe") {
+  if (gateway !== "fire") {
     // Our signed /pay link — opens a fresh Stripe Checkout on each click.
     result = { code: invoice.paymentRef && !isStripeRef(invoice.paymentRef) ? invoice.paymentRef : null, paymentUrl: stripePayUrl("invoice", invoice.id) };
   } else try {

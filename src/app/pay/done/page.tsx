@@ -3,7 +3,7 @@
  * there and then (so it doesn't wait on the webhook) and says thank you.
  */
 import { prisma } from "@/lib/prisma";
-import { checkInvoiceStripePayment } from "@/lib/invoice-reconcile";
+import { checkInvoiceFirePayment, checkInvoiceStripePayment } from "@/lib/invoice-reconcile";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +29,10 @@ export default async function PayDonePage({
       title = "Payment not completed";
       body = `No payment was taken for ${inv.invoiceNumber}. You can use the Pay now link in your email whenever you're ready.`;
     } else {
-      const paid = inv.status === "paid" || (await checkInvoiceStripePayment(sp.id).catch(() => false));
+      const paid =
+        inv.status === "paid" ||
+        (await checkInvoiceStripePayment(sp.id).catch(() => false)) ||
+        (await checkInvoiceFirePayment(sp.id).catch(() => false));
       if (paid) {
         title = "Thank you — payment received";
         body = `${inv.invoiceNumber} is now paid. A receipt is on its way to your inbox.`;

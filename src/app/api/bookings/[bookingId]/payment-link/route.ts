@@ -70,7 +70,7 @@ export async function POST(
   }
 
   let paymentUrl: string;
-  if (gateway === "stripe") {
+  if (gateway !== "fire") {
     paymentUrl = stripePayUrl("booking", first.id);
   } else if (ref && reuse) {
     paymentUrl = `${FIRE_PAY_BASE}${ref}`;

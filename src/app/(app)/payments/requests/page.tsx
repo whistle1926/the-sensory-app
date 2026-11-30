@@ -23,6 +23,7 @@ import {
   Search,
 } from "lucide-react";
 import { Toolbar, Panel, Chip, Empty } from "@/components/ds";
+import { PaymentChoiceStats } from "@/components/payments/payment-choice-stats";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -337,6 +338,7 @@ export default function PaymentRequestsPage() {
         </Panel>
       ) : (
         <>
+          <PaymentChoiceStats />
           <div className="grid gap-4 sm:grid-cols-3">
             {kpis.map((k) => (
               <div key={k.label} className={`ds-kpi ${k.accent ? "accent" : ""}`}>

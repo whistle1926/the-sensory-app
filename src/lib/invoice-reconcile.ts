@@ -147,6 +147,30 @@ export async function checkInvoiceStripePayment(invoiceId: string): Promise<bool
   return true;
 }
 
+/** Same, for the invoice's Fire payment link (amount must match). */
+export async function checkInvoiceFirePayment(invoiceId: string): Promise<boolean> {
+  const inv = await prisma.invoice.findUnique({
+    where: { id: invoiceId },
+    select: { id: true, invoiceNumber: true, clientName: true, total: true, currency: true, status: true, paymentRef: true, firebuddyInvoiceId: true },
+  });
+  if (!inv) return false;
+  if (inv.status === "paid") return true;
+  if (!inv.paymentRef || isStripeRef(inv.paymentRef)) return false;
+  const settings = await prisma.paymentSettings.findUnique({ where: { id: "default" }, select: { apiKey: true, enabled: true } });
+  if (!settings?.enabled || !settings.apiKey) return false;
+  try {
+    const st = await new FireBuddy(settings.apiKey).getPaymentStatus(inv.paymentRef);
+    if (st.status !== "completed") return false;
+    const pence = Math.round((st.amount ?? 0) * 100);
+    if (pence !== inv.total || (st.currency || "").toUpperCase() !== (inv.currency || "GBP").toUpperCase()) return false;
+    await markInvoicePaid(inv, st.fire_payment_code || inv.paymentRef, settings.apiKey);
+    return true;
+  } catch (err) {
+    console.error("[fire] invoice check failed:", inv.invoiceNumber, err);
+    return false;
+  }
+}
+
 export async function reconcileInvoicePayments(): Promise<ReconcileResult> {
   const settings = await prisma.paymentSettings.findUnique({
     where: { id: "default" },

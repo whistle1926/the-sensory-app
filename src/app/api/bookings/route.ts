@@ -436,7 +436,7 @@ export async function POST(req: NextRequest) {
 
   // Stripe as the gateway: a signed /pay link (one checkout for the whole
   // block), no Fire request needed.
-  if ((await activeGateway()) === "stripe" && totalPrice > 0) {
+  if ((await activeGateway()) !== "fire" && totalPrice > 0) {
     const paymentUrl = stripePayUrl("booking", booking.id);
     if (willTakePayment) void sendPending(paymentUrl);
     return NextResponse.json({

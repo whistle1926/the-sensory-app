@@ -55,7 +55,7 @@ export async function GET() {
 
   // While Stripe is the gateway, the link to share for anything unpaid is
   // the Stripe one (any Fire link already sent still works too).
-  const viaStripe = (await activeGateway()) === "stripe";
+  const viaStripe = (await activeGateway()) !== "fire";
   const [invoices, bookings, services, purchases] = await Promise.all([
     prisma.invoice.findMany({
       where: { status: { notIn: ["draft", "cancelled"] } },

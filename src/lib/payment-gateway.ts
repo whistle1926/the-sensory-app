@@ -10,16 +10,21 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { prisma } from "./prisma";
 
-export type Gateway = "fire" | "stripe";
+/** "both" = our /pay page lets the client pick card (Stripe) or bank (Fire). */
+export type Gateway = "fire" | "stripe" | "both";
 export type PayKind = "invoice" | "booking" | "course";
 
-/** Stripe only counts as active once its secret key is saved. */
+/** Stripe only counts once its secret key is saved; "both" also needs Fire
+ * switched on — otherwise it falls back to whichever one works. */
 export async function activeGateway(): Promise<Gateway> {
   const s = await prisma.paymentSettings.findUnique({
     where: { id: "default" },
-    select: { gateway: true, stripeSecretKey: true },
+    select: { gateway: true, stripeSecretKey: true, enabled: true, apiKey: true },
   });
-  return s?.gateway === "stripe" && s.stripeSecretKey?.trim() ? "stripe" : "fire";
+  const stripeOk = Boolean(s?.stripeSecretKey?.trim());
+  const fireOk = Boolean(s?.enabled && s?.apiKey);
+  if (s?.gateway === "both") return stripeOk && fireOk ? "both" : stripeOk ? "stripe" : "fire";
+  return s?.gateway === "stripe" && stripeOk ? "stripe" : "fire";
 }
 
 function secret(): string {

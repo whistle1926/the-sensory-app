@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
     },
   });
 
-  if (gateway === "stripe") {
+  if (gateway !== "fire") {
     return NextResponse.json({ paymentUrl: `${stripePayUrl("course", purchase.id)}&r=portal`, purchaseId: purchase.id });
   }
 

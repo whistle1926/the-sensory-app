@@ -31,7 +31,7 @@ export async function GET() {
     provider: settings.provider,
     apiKey: settings.apiKey ? maskKey(settings.apiKey) : "",
     webhookSecret: settings.webhookSecret ? maskKey(settings.webhookSecret) : "",
-    gateway: settings.gateway === "stripe" ? "stripe" : "fire",
+    gateway: settings.gateway === "stripe" || settings.gateway === "both" ? settings.gateway : "fire",
     stripeSecretKey: settings.stripeSecretKey ? maskKey(settings.stripeSecretKey) : "",
     stripeWebhookSecret: settings.stripeWebhookSecret ? maskKey(settings.stripeWebhookSecret) : "",
     enabled: settings.enabled,
@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
   if (apiKey !== undefined && !apiKey.includes("\u2022")) data.apiKey = apiKey;
   if (webhookSecret !== undefined && !webhookSecret.includes("\u2022")) data.webhookSecret = webhookSecret;
   if (enabled !== undefined) data.enabled = enabled;
-  if (gateway === "fire" || gateway === "stripe") data.gateway = gateway;
+  if (gateway === "fire" || gateway === "stripe" || gateway === "both") data.gateway = gateway;
   // Masked values (with •) come back unchanged from the form — only save a
   // newly typed key. Empty string clears it.
   if (typeof stripeSecretKey === "string" && !stripeSecretKey.includes("\u2022")) {
@@ -172,7 +172,7 @@ export async function POST(req: NextRequest) {
     provider: settings.provider,
     apiKey: settings.apiKey ? maskKey(settings.apiKey) : "",
     webhookSecret: settings.webhookSecret ? maskKey(settings.webhookSecret) : "",
-    gateway: settings.gateway === "stripe" ? "stripe" : "fire",
+    gateway: settings.gateway === "stripe" || settings.gateway === "both" ? settings.gateway : "fire",
     stripeSecretKey: settings.stripeSecretKey ? maskKey(settings.stripeSecretKey) : "",
     stripeWebhookSecret: settings.stripeWebhookSecret ? maskKey(settings.stripeWebhookSecret) : "",
     enabled: settings.enabled,

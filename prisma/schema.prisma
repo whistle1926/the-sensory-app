@@ -1942,3 +1942,17 @@ model CustomLink {
 
   @@map("custom_links")
 }
+
+/// Which way a client chose to pay on the /pay choice page (card = Stripe,
+/// bank = Fire). Lets us compare how often each choice ends in a payment
+/// (Paddy, Dec 2026: "see if we convert more payments with more options").
+model PaymentChoice {
+  id        String   @id @default(cuid())
+  kind      String   // "invoice" | "booking" | "course"
+  itemId    String   @map("item_id")
+  method    String   // "card" | "bank"
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("payment_choices")
+}

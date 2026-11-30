@@ -78,7 +78,7 @@ interface PaymentConfig {
   bankBic: string;
   bankTransferInstructions: string;
   invoiceContactDetails: string;
-  gateway: "fire" | "stripe";
+  gateway: "fire" | "stripe" | "both";
   stripeSecretKey: string;
   stripeWebhookSecret: string;
 }
@@ -747,10 +747,11 @@ export default function SettingsPage() {
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   Which service creates the &ldquo;Pay now&rdquo; links on invoices, booking payments and course checkout. Switch any time — links already sent keep working with the service that made them.
                 </p>
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                <div className="mt-3 grid gap-2 sm:grid-cols-3">
                   {([
                     { v: "fire", t: "Fire", d: "Open banking — pays straight from the parent's bank app." },
                     { v: "stripe", t: "Stripe", d: "Card, Apple Pay and Google Pay." },
+                    { v: "both", t: "Let the client choose", d: "A short page first: Pay by card (Stripe) or Pay by bank (Fire). Choices and results show on Payment requests." },
                   ] as const).map((o) => (
                     <label
                       key={o.v}
@@ -772,7 +773,7 @@ export default function SettingsPage() {
                     </label>
                   ))}
                 </div>
-                {paymentConfig.gateway === "stripe" && !paymentConfig.stripeSecretKey && (
+                {paymentConfig.gateway !== "fire" && !paymentConfig.stripeSecretKey && (
                   <p className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-400">
                     Add your Stripe secret key below — until then, Fire keeps making the links.
                   </p>

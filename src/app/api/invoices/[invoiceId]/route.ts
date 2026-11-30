@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { activeGateway, stripePayUrl } from "@/lib/payment-gateway";
 import { sendInvoiceReceipt } from "@/lib/payment-receipt";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -22,6 +23,12 @@ export async function GET(
 
   if (!invoice) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
+  // While Stripe (or "let the client choose") is on, the link staff copy or
+  // WhatsApp for an unpaid, already-sent invoice is our /pay page — even if
+  // the email that went out carried a Fire link (which still works too).
+  if (invoice.paymentUrl && invoice.status !== "paid" && invoice.status !== "cancelled" && (await activeGateway()) !== "fire") {
+    return NextResponse.json({ ...invoice, paymentUrl: stripePayUrl("invoice", invoice.id) });
+  }
   return NextResponse.json(invoice);
 }
 
