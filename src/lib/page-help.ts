@@ -178,6 +178,7 @@ export const PAGE_HELP: Record<string, PageHelpContent> = {
       "Schools need Grace’s postal address and phone on the invoice? Tick ‘Show contact details’ when creating it, or use the switch on any invoice’s page (it works on paid ones too). The details themselves live in Settings → Payments.",
       "Use the Travel expenses and Discount buttons for extra lines. For a discount, type the amount as a negative (e.g. -25) so it comes off the total.",
       "The due date defaults to the day you issue it. Use the ‘30 days (schools)’ button for school/EA terms.",
+      "School needs the whole invoice rather than a payment link? Use ‘Save & Download Invoice’ when creating it — it saves the invoice, marks it sent and opens the full invoice to Save as PDF or print.",
       "Send the invoice by email, or use Download / Print on any invoice for a clean PDF copy (for your records, an accountant, or a finance team).",
       "If an email doesn’t land, Copy payment link or WhatsApp link get the payment link to the client another way.",
       "‘Received’ badges and the Payments received view come from real Fire transactions — never set by hand.",

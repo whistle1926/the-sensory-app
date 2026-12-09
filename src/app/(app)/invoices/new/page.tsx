@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ArrowLeft, Plus, Trash2, Loader2, Send, Receipt } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Loader2, Send, Receipt, Download } from "lucide-react";
 import { CURRENCY_LABELS, CURRENCY_SYMBOLS } from "@/lib/currencies";
 
 /* ------------------------------------------------------------------ */
@@ -113,6 +113,9 @@ export default function NewInvoicePage() {
   /* ---- ui state ---- */
   const [saving, setSaving] = useState(false);
   const [sendAfterSave, setSendAfterSave] = useState(false);
+  // "Save & Download" — for schools who need the whole invoice as a PDF
+  // rather than a payment link (Grace, Dec 2026).
+  const [downloadAfterSave, setDownloadAfterSave] = useState(false);
   const [error, setError] = useState("");
 
   /* ---- load clients ---- */
@@ -232,24 +235,31 @@ export default function NewInvoicePage() {
   const totalPence = subtotalPence + taxPence;
 
   /* ---- submit ---- */
-  async function handleSubmit(shouldSend: boolean) {
+  async function handleSubmit(shouldSend: boolean, download = false) {
     setError("");
+    // Open the tab now, while we still have the click — browsers block
+    // pop-ups opened after waiting on the server.
+    const pdfTab = download ? window.open("about:blank", "_blank") : null;
+    const fail = (msg: string) => {
+      pdfTab?.close();
+      setError(msg);
+    };
 
     // Client-side validation
     if (!clientName.trim()) {
-      setError("Client name is required.");
+      fail("Client name is required.");
       return;
     }
     if (!clientEmail.trim()) {
-      setError("Client email is required.");
+      fail("Client email is required.");
       return;
     }
     if (!dueDate) {
-      setError("Due date is required.");
+      fail("Due date is required.");
       return;
     }
     if (items.some((item) => !item.description.trim())) {
-      setError("Each line item must have a description.");
+      fail("Each line item must have a description.");
       return;
     }
     // A discount line is a negative price, so only a missing/zero/invalid
@@ -262,16 +272,17 @@ export default function NewInvoicePage() {
           parseFloat(item.unitPrice) === 0,
       )
     ) {
-      setError("Each line item must have a valid unit price.");
+      fail("Each line item must have a valid unit price.");
       return;
     }
     if (subtotalPence < 0) {
-      setError("The total can't be negative — check the discount amount.");
+      fail("The total can't be negative — check the discount amount.");
       return;
     }
 
     setSaving(true);
     setSendAfterSave(shouldSend);
+    setDownloadAfterSave(download);
 
     try {
       const body = {
@@ -303,7 +314,7 @@ export default function NewInvoicePage() {
 
       if (!res.ok) {
         const data = await res.json();
-        setError(data.error || "Failed to create invoice.");
+        fail(data.error || "Failed to create invoice.");
         setSaving(false);
         return;
       }
@@ -315,6 +326,18 @@ export default function NewInvoicePage() {
       // personalise the subject + note, eyeball the live preview,
       // optionally add a CC, and confirm before the email goes out.
       // (Previously this one-click sent the email straight away.)
+      if (download) {
+        // Handed over as a document, so it's now "sent" — it then counts as
+        // owed in Payment requests and a bank transfer quoting its number
+        // is matched as usual.
+        await fetch(`/api/invoices/${invoice.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: "sent" }),
+        }).catch(() => {});
+        if (pdfTab) pdfTab.location.href = `/api/invoices/${invoice.id}/pdf`;
+        else window.open(`/api/invoices/${invoice.id}/pdf`, "_blank");
+      }
       router.push(`/invoices/${invoice.id}${shouldSend ? "?compose=1" : ""}`);
       router.refresh();
     } catch {
@@ -804,12 +827,32 @@ export default function NewInvoicePage() {
               )}
             </Button>
             <Button
+              data-help="invoice-save-download"
+              onClick={() => handleSubmit(false, true)}
+              disabled={saving}
+              variant="outline"
+              className="w-full"
+              title="Save it and open the full invoice to Save as PDF or print — for schools who pay from the invoice, not a link"
+            >
+              {saving && downloadAfterSave ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Saving…
+                </>
+              ) : (
+                <>
+                  <Download className="mr-2 h-4 w-4" />
+                  Save & Download Invoice
+                </>
+              )}
+            </Button>
+            <Button
               onClick={() => handleSubmit(false)}
               disabled={saving}
               variant="outline"
               className="w-full"
             >
-              {saving && !sendAfterSave ? (
+              {saving && !sendAfterSave && !downloadAfterSave ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   Saving...

@@ -187,9 +187,17 @@ export async function PATCH(
       if (typeof item.quantity !== "number" || item.quantity < 1) {
         return NextResponse.json({ error: "Each item must have a valid quantity" }, { status: 400 });
       }
-      if (typeof item.unitPrice !== "number" || item.unitPrice < 0) {
+      // Negative = a discount line, as on create.
+      if (typeof item.unitPrice !== "number" || !Number.isFinite(item.unitPrice)) {
         return NextResponse.json({ error: "Each item must have a valid unitPrice" }, { status: 400 });
       }
+    }
+    const editSubtotal = items.reduce(
+      (sum: number, i: { quantity: number; unitPrice: number }) => sum + i.quantity * i.unitPrice,
+      0,
+    );
+    if (editSubtotal < 0) {
+      return NextResponse.json({ error: "The total can't be negative — check the discount amount." }, { status: 400 });
     }
 
     const calculatedItems = items.map((item: { description: string; quantity: number; unitPrice: number }) => ({

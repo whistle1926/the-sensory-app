@@ -386,8 +386,25 @@ export default function InvoiceDetailPage() {
       setEditError("Each line item must have a description.");
       return;
     }
-    if (editItems.some((item) => !item.unitPrice || parseFloat(item.unitPrice) <= 0)) {
+    // A discount line is a negative price (same rule as New invoice), so
+    // only a missing / zero / non-numeric price is rejected.
+    if (
+      editItems.some(
+        (item) =>
+          !item.unitPrice ||
+          !Number.isFinite(parseFloat(item.unitPrice)) ||
+          parseFloat(item.unitPrice) === 0,
+      )
+    ) {
       setEditError("Each line item must have a valid unit price.");
+      return;
+    }
+    const editTotal = editItems.reduce(
+      (sum, item) => sum + (Number(item.quantity) || 0) * parseFloat(item.unitPrice),
+      0,
+    );
+    if (editTotal < 0) {
+      setEditError("The total can't be negative — check the discount amount.");
       return;
     }
 
