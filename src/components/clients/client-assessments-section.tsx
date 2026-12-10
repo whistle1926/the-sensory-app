@@ -517,9 +517,10 @@ export function ClientAssessmentsSection({
           })}
 
           {/* Read-only form invites (managed in /forms) */}
-          {formRows.map((row) => (
+          {formRows.map((row, i) => (
             <a
               key={row.id}
+              data-help={i === 0 ? "client-folder-forms" : undefined}
               href={row.href}
               className="flex items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-muted/20"
             >
