@@ -911,6 +911,31 @@ function SettingsTab({
               </span>
             </span>
           </label>
+          {!settings.createsClient && (
+            <label
+              data-help="form-file-to-client"
+              className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-border p-4 transition-colors hover:bg-muted/40"
+            >
+              <input
+                type="checkbox"
+                checked={settings.fileToClient ?? false}
+                onChange={(e) => update({ fileToClient: e.target.checked })}
+                className="mt-0.5 h-5 w-5 rounded border-border text-primary focus:ring-primary"
+              />
+              <span>
+                <span className="block text-sm font-semibold">
+                  File completed forms in the child&apos;s client folder
+                </span>
+                <span className="mt-1 block text-xs text-muted-foreground">
+                  For forms about an existing client — assessment questionnaires,
+                  teacher forms. Each submission is filed with the matching
+                  client, found by the parent&apos;s email or the child&apos;s
+                  name and date of birth. If no client clearly matches, it stays
+                  under this form&apos;s entries only.
+                </span>
+              </span>
+            </label>
+          )}
         </CardContent>
       </Card>
 

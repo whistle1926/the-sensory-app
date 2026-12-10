@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, GripVertical } from "lucide-react";
 import {
   REPORT_SECTION_TITLES,
+  isBlankField,
+  isSectionBlank,
   resolveSectionOrder,
   type ReportContent,
   type ReportSectionKey,
@@ -285,7 +287,7 @@ function SubSection({
   // In view mode, skip rendering empty / "not assessed" sub-sections so
   // the printed report stays tidy. In edit mode we always show them so
   // the therapist can fill them in.
-  if (!editing && (!text || text === "Not assessed this session")) return null;
+  if (!editing && isBlankField(text)) return null;
   return (
     <div className="mb-3">
       <h3 className="text-sm font-semibold text-foreground">{title}</h3>
@@ -560,6 +562,9 @@ export function ReportViewer({ content, editing = false, onChange }: ReportViewe
         const title = REPORT_SECTION_TITLES[key];
         const body = renderSectionBody(key);
         if (body === null) return null;
+        // Viewing (not editing): a section left blank is dropped, heading
+        // and all — matching the PDF, Word and emailed report.
+        if (!editing && isSectionBlank(c, key)) return null;
         return (
           <DraggableSection
             key={key}

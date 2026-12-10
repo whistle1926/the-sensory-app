@@ -3,7 +3,8 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import {
   REPORT_SECTION_TITLES,
-  resolveSectionOrder,
+  printableSections,
+  isBlankField,
   type ReportContent,
   type ReportSectionKey,
 } from "@/types/report";
@@ -139,7 +140,7 @@ function buildReportSection(content: ReportContent): string {
 
   // Helper — only render a sub-section if it has content
   const sub = (title: string, text: string) => {
-    if (!text || text === "Not assessed this session") return "";
+    if (isBlankField(text)) return "";
     return `<h3 style="margin:12px 0 4px;font-size:13px;font-weight:700;color:#333;">${title}</h3>
       <p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:#444;">${nl(text)}</p>`;
   };
@@ -167,7 +168,7 @@ function buildReportSection(content: ReportContent): string {
           <tr><td style="border:1px solid #e5e7eb;padding:6px 12px;font-size:12px;font-weight:700;background:#f9fafb;color:#555;">Parent/Carer Present</td><td style="border:1px solid #e5e7eb;padding:6px 12px;font-size:12px;color:#333;">${escapeHtml(c.clientInfo.parentCarer)}</td></tr>
         </table>
 
-        ${resolveSectionOrder(c.sectionOrder)
+        ${printableSections(c)
           .map((k) => sectionEmailHtml(c, k, heading, sub, nl))
           .join("")}
 

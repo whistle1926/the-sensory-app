@@ -19,7 +19,8 @@ import { promises as fs } from "fs";
 import path from "path";
 import {
   REPORT_SECTION_TITLES,
-  resolveSectionOrder,
+  isBlankField,
+  printableSections,
   type ReportContent,
   type ReportSectionKey,
 } from "@/types/report";
@@ -41,6 +42,9 @@ function sectionParas(
   subheading: (t: string) => Paragraph,
   multiLineText: (t: string) => Paragraph[],
 ): Paragraph[] {
+  // A blank sub-heading is left out of the finished report.
+  const sub = (label: string, text: string | undefined): Paragraph[] =>
+    isBlankField(text) ? [] : [subheading(label), ...multiLineText(text as string)];
   switch (key) {
     case "reasonForReferral":
       return [heading(REPORT_SECTION_TITLES.reasonForReferral), ...multiLineText(c.reasonForReferral)];
@@ -49,19 +53,19 @@ function sectionParas(
     case "observations":
       return [
         heading(REPORT_SECTION_TITLES.observations),
-        subheading("Sensory Responses"), ...multiLineText(c.observations.sensoryResponses),
-        subheading("Engagement and Participation"), ...multiLineText(c.observations.engagementParticipation),
-        subheading("Communication and Social Interaction"), ...multiLineText(c.observations.communicationSocial),
-        subheading("Emotional Regulation and Behaviour"), ...multiLineText(c.observations.emotionalRegulation),
+        ...sub("Sensory Responses", c.observations.sensoryResponses),
+        ...sub("Engagement and Participation", c.observations.engagementParticipation),
+        ...sub("Communication and Social Interaction", c.observations.communicationSocial),
+        ...sub("Emotional Regulation and Behaviour", c.observations.emotionalRegulation),
       ];
     case "assessmentFindings":
       return [
         heading(REPORT_SECTION_TITLES.assessmentFindings),
-        subheading("Sensory Processing"), ...multiLineText(c.assessmentFindings.sensoryProcessing),
-        subheading("Fine Motor Skills"), ...multiLineText(c.assessmentFindings.fineMotor),
-        subheading("Gross Motor Skills"), ...multiLineText(c.assessmentFindings.grossMotor),
-        subheading("Self-Regulation"), ...multiLineText(c.assessmentFindings.selfRegulation),
-        subheading("Play and Functional Skills"), ...multiLineText(c.assessmentFindings.playFunctional),
+        ...sub("Sensory Processing", c.assessmentFindings.sensoryProcessing),
+        ...sub("Fine Motor Skills", c.assessmentFindings.fineMotor),
+        ...sub("Gross Motor Skills", c.assessmentFindings.grossMotor),
+        ...sub("Self-Regulation", c.assessmentFindings.selfRegulation),
+        ...sub("Play and Functional Skills", c.assessmentFindings.playFunctional),
       ];
     case "functionalReview":
       return functionalReviewParas(c, heading, subheading, multiLineText);
@@ -72,9 +76,9 @@ function sectionParas(
     case "goals":
       return [
         heading(REPORT_SECTION_TITLES.goals),
-        subheading("Short-Term Goals"), ...multiLineText(c.goals.shortTerm),
-        subheading("Long-Term Goals"), ...multiLineText(c.goals.longTerm),
-        subheading("Next Session Plan"), ...multiLineText(c.goals.nextSessionPlan),
+        ...sub("Short-Term Goals", c.goals.shortTerm),
+        ...sub("Long-Term Goals", c.goals.longTerm),
+        ...sub("Next Session Plan", c.goals.nextSessionPlan),
       ];
     case "homeProgramme":
       // The home programme is now rich HTML — flatten to readable lines
@@ -290,7 +294,7 @@ export async function generateDocx(content: ReportContent): Promise<Buffer> {
           // that don't have one). All sections including Reason
           // for Referral + Session Overview are part of the
           // reorderable set.
-          ...resolveSectionOrder(c.sectionOrder).flatMap((k) =>
+          ...printableSections(c).flatMap((k) =>
             sectionParas(c, k, heading, subheading, multiLineText),
           ),
 

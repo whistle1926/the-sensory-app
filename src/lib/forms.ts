@@ -69,6 +69,10 @@ export interface FormSettings {
   // With createsClient: file the new client in this folder instead of the
   // main caseload (e.g. "ot-club" for the OT Club registration form).
   clientProgramme?: ProgrammeKey;
+  // For forms that don't create a client (OT Assessment questionnaires,
+  // Teacher Information): file each submission in the matching child's
+  // client folder — matched by email, then child's name + date of birth.
+  fileToClient?: boolean;
 }
 
 // ── Uploaded file shape (value of a `file` field) ───────────────────
@@ -239,6 +243,7 @@ export function sanitiseFormSettings(input: unknown): FormSettings {
 
   if (raw.requireLogin === true) out.requireLogin = true;
   if (raw.createsClient === true) out.createsClient = true;
+  if (raw.fileToClient === true) out.fileToClient = true;
   if (isProgramme(raw.clientProgramme)) out.clientProgramme = raw.clientProgramme;
 
   if (Array.isArray(raw.notifyEmails)) {

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { fileSubmissionToClient } from "@/lib/form-client-link";
 import { createHash } from "crypto";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -159,6 +160,7 @@ export async function POST(
   // Associate with an invite token if one was provided.
   let inviteId: string | null = null;
   let inviteClientId: string | null = null;
+  let inviteEmail: string | null = null;
   if (typeof body?.token === "string" && body.token) {
     const invite = await prisma.formInvite.findUnique({
       where: { token: body.token },
@@ -166,6 +168,7 @@ export async function POST(
     if (invite && invite.formId === form.id) {
       inviteId = invite.id;
       inviteClientId = invite.clientId;
+      inviteEmail = invite.email;
     }
   }
 
@@ -198,6 +201,21 @@ export async function POST(
       programme: settings.clientProgramme,
       // OT Club families don't need a portal login out of the blue.
       linkParent: !settings.clientProgramme,
+    });
+  }
+
+  // Supplementary forms (OT Assessment questionnaires, Teacher Information):
+  // file the answers in the child's client folder when we can tell who
+  // the child is. Best-effort.
+  if (settings.fileToClient && !settings.createsClient && !inviteClientId) {
+    await fileSubmissionToClient({
+      submissionId: submission.id,
+      formId: form.id,
+      fields,
+      data: clean as unknown as Record<string, unknown>,
+      inviteId,
+      inviteEmail,
+      submitterEmail,
     });
   }
 

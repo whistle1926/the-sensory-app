@@ -216,6 +216,7 @@ export const PAGE_HELP: Record<string, PageHelpContent> = {
     title: "Reports",
     summary: "Turn session notes into a structured OT report you can review, export and send.",
     steps: [
+      "Leave a section blank (e.g. Goals) and it's left out of the finished report — heading and all — on screen, in the PDF, the Word copy and the email. Blank sub-headings inside a section are left out too. While editing, every box still shows so you can fill them in.",
       "Start a report from a client, paste or dictate your session notes, and let the draft generate.",
       "Edit any section, reorder them, and use Tidy with AI to clean up the writing — you review each section before/after, can edit the ‘After’ text yourself, and Approve sections one by one as you scroll. Only approved sections are applied.",
       "Word downloads a .docx. PDF opens a clean copy and brings up the print box — choose ‘Save as PDF’.",

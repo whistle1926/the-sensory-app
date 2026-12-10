@@ -128,3 +128,58 @@ export function resolveSectionOrder(
   }
   return out;
 }
+
+/* ------------------------------------------------------------------ */
+/*  Blank sections                                                     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Is a report field effectively empty? Blank text, or the AI's
+ * "Not assessed this session" filler. Blank fields and whole blank
+ * sections are left out of the finished report (Grace, Dec 2026: "if I
+ * leave a section blank… can it be removed instead of the headings still
+ * appearing?"). Editing still shows every box.
+ */
+export function isBlankField(text: string | null | undefined): boolean {
+  const t = (text ?? "").trim();
+  return t === "" || /^not assessed this session\.?$/i.test(t);
+}
+
+/** Rich-text (home programme) is blank if it has no words and no picture. */
+function isBlankHtml(html: string | null | undefined): boolean {
+  const h = html ?? "";
+  if (/<img\b/i.test(h)) return false;
+  return isBlankField(h.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " "));
+}
+
+/** Does this section have nothing worth printing? */
+export function isSectionBlank(c: ReportContent, key: ReportSectionKey): boolean {
+  const all = (vals: Array<string | undefined>) => vals.every((v) => isBlankField(v));
+  switch (key) {
+    case "reasonForReferral":
+      return isBlankField(c.reasonForReferral);
+    case "sessionOverview":
+      return isBlankField(c.sessionOverview);
+    case "observations":
+      return all(Object.values(c.observations ?? {}) as string[]);
+    case "assessmentFindings":
+      return all(Object.values(c.assessmentFindings ?? {}) as string[]);
+    case "functionalReview":
+      return all(Object.values(c.functionalReview ?? {}) as string[]);
+    case "clinicalImpressions":
+      return isBlankField(c.clinicalImpressions);
+    case "recommendations":
+      return isBlankField(c.recommendations);
+    case "goals":
+      return all(Object.values(c.goals ?? {}) as string[]);
+    case "homeProgramme":
+      return isBlankHtml(c.homeProgrammeSuggestions);
+    default:
+      return true;
+  }
+}
+
+/** The sections to print, in the therapist's order, blank ones left out. */
+export function printableSections(c: ReportContent): ReportSectionKey[] {
+  return resolveSectionOrder(c.sectionOrder).filter((k) => !isSectionBlank(c, k));
+}

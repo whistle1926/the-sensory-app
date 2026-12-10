@@ -1,6 +1,7 @@
 import {
   REPORT_SECTION_TITLES,
-  resolveSectionOrder,
+  isBlankField,
+  printableSections,
   type ReportContent,
   type ReportSectionKey,
 } from "@/types/report";
@@ -18,6 +19,9 @@ function sectionHtml(
   nl: (s: string) => string,
 ): string {
   const heading = (label: string) => `<h2>${label}</h2>`;
+  // A blank sub-heading is left out of the finished report.
+  const sub = (label: string, text: string | undefined) =>
+    isBlankField(text) ? "" : `<h3>${label}</h3><p>${nl(text as string)}</p>`;
   switch (key) {
     case "reasonForReferral":
       return `${heading(REPORT_SECTION_TITLES.reasonForReferral)}<p>${nl(c.reasonForReferral)}</p>`;
@@ -25,17 +29,17 @@ function sectionHtml(
       return `${heading(REPORT_SECTION_TITLES.sessionOverview)}<p>${nl(c.sessionOverview)}</p>`;
     case "observations":
       return `${heading(REPORT_SECTION_TITLES.observations)}
-        <h3>Sensory Responses</h3><p>${nl(c.observations.sensoryResponses)}</p>
-        <h3>Engagement and Participation</h3><p>${nl(c.observations.engagementParticipation)}</p>
-        <h3>Communication and Social Interaction</h3><p>${nl(c.observations.communicationSocial)}</p>
-        <h3>Emotional Regulation and Behaviour</h3><p>${nl(c.observations.emotionalRegulation)}</p>`;
+        ${sub("Sensory Responses", c.observations.sensoryResponses)}
+        ${sub("Engagement and Participation", c.observations.engagementParticipation)}
+        ${sub("Communication and Social Interaction", c.observations.communicationSocial)}
+        ${sub("Emotional Regulation and Behaviour", c.observations.emotionalRegulation)}`;
     case "assessmentFindings":
       return `${heading(REPORT_SECTION_TITLES.assessmentFindings)}
-        <h3>Sensory Processing</h3><p>${nl(c.assessmentFindings.sensoryProcessing)}</p>
-        <h3>Fine Motor Skills</h3><p>${nl(c.assessmentFindings.fineMotor)}</p>
-        <h3>Gross Motor Skills</h3><p>${nl(c.assessmentFindings.grossMotor)}</p>
-        <h3>Self-Regulation</h3><p>${nl(c.assessmentFindings.selfRegulation)}</p>
-        <h3>Play and Functional Skills</h3><p>${nl(c.assessmentFindings.playFunctional)}</p>`;
+        ${sub("Sensory Processing", c.assessmentFindings.sensoryProcessing)}
+        ${sub("Fine Motor Skills", c.assessmentFindings.fineMotor)}
+        ${sub("Gross Motor Skills", c.assessmentFindings.grossMotor)}
+        ${sub("Self-Regulation", c.assessmentFindings.selfRegulation)}
+        ${sub("Play and Functional Skills", c.assessmentFindings.playFunctional)}`;
     case "functionalReview":
       return functionalReviewHtml(c, nl);
     case "clinicalImpressions":
@@ -44,9 +48,9 @@ function sectionHtml(
       return `${heading(REPORT_SECTION_TITLES.recommendations)}<p>${nl(c.recommendations)}</p>`;
     case "goals":
       return `${heading(REPORT_SECTION_TITLES.goals)}
-        <h3>Short-Term Goals</h3><p>${nl(c.goals.shortTerm)}</p>
-        <h3>Long-Term Goals</h3><p>${nl(c.goals.longTerm)}</p>
-        <h3>Next Session Plan</h3><p>${nl(c.goals.nextSessionPlan)}</p>`;
+        ${sub("Short-Term Goals", c.goals.shortTerm)}
+        ${sub("Long-Term Goals", c.goals.longTerm)}
+        ${sub("Next Session Plan", c.goals.nextSessionPlan)}`;
     case "homeProgramme":
       // Photo-aware: demo-step image URLs render as inline <img>, so the
       // step illustrations travel into the printed report too.
@@ -128,7 +132,7 @@ export function generateReportHtml(content: ReportContent): string {
     <tr><td class="label">Parent/Carer Present</td><td>${c.clientInfo.parentCarer}</td></tr>
   </table>
 
-  ${resolveSectionOrder(c.sectionOrder).map((k) => sectionHtml(c, k, nl)).join("\n")}
+  ${printableSections(c).map((k) => sectionHtml(c, k, nl)).join("\n")}
 
   <div class="footer">
     <p><strong>Report prepared by:</strong> ${c.therapistName}</p>
